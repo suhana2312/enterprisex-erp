@@ -2,23 +2,19 @@ services:
   - type: web
     name: enterprisex-backend
     runtime: node
+    plan: free
     rootDir: services/backend
-    buildCommand: npm ci && npm run build
+    buildCommand: npm install && npm run build
     startCommand: npm run start
     healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
       - key: BACKEND_PORT
-        value: 4000
+        value: 10000
       - key: DATABASE_URL
         fromDatabase:
           name: enterprisex-db
-          property: connectionString
-      - key: REDIS_URL
-        fromService:
-          type: redis
-          name: enterprisex-redis
           property: connectionString
       - key: JWT_ACCESS_SECRET
         generateValue: true
@@ -28,29 +24,28 @@ services:
         generateValue: true
       - key: PYTHON_SERVICE_URL
         fromService:
-          type: pserv
+          type: web
           name: enterprisex-python-ai
-          property: hostport
+          property: url
       - key: CORS_ORIGIN
         sync: false
 
-  - type: pserv
+  - type: web
     name: enterprisex-python-ai
     runtime: python
+    plan: free
     rootDir: services/python-ai
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
     envVars:
       - key: AI_ENABLED
         value: "true"
       - key: AI_PROVIDER
         value: mock
 
-  - type: redis
-    name: enterprisex-redis
-    ipAllowList: []
-
 databases:
   - name: enterprisex-db
+    plan: free
     databaseName: enterprisex
     user: enterprisex_app
