@@ -143,3 +143,43 @@ class KnowledgeIndex:
 
 
 knowledge_index = KnowledgeIndex()
+knowledge_index.ingest_documents(
+    [
+        ErpDocumentInput(
+            org_id="11111111-1111-1111-1111-111111111111",
+            source_type="purchase_order",
+            source_id="po-seed-001",
+            source_ref="PO-2026-001",
+            access_scope="procurement",
+            allowed_roles=["procurement_officer", "department_manager", "finance_officer", "erp_admin"],
+            content="PO-2026-001 from Apex Industrial Components for 20x SKU-1001 ($2,400) is RECEIVED and matched to INV-AP-2026-001 (PAID).",
+        ),
+        ErpDocumentInput(
+            org_id="11111111-1111-1111-1111-111111111111",
+            source_type="purchase_order",
+            source_id="po-seed-002",
+            source_ref="PO-2026-002",
+            access_scope="procurement",
+            allowed_roles=["procurement_officer", "department_manager", "finance_officer", "erp_admin"],
+            content="PO-2026-002 from Nordic Logistics Hardware for 40x SKU-1002 ($1,800) is APPROVED and ready for goods receipt and P2P execution.",
+        ),
+        ErpDocumentInput(
+            org_id="11111111-1111-1111-1111-111111111111",
+            source_type="purchase_order",
+            source_id="po-seed-003",
+            source_ref="PO-2026-003",
+            access_scope="procurement",
+            allowed_roles=["procurement_officer", "department_manager", "erp_admin"],
+            content="PO-2026-003 from Apex Industrial Components for 30x SKU-1001 ($3,600) is PENDING_APPROVAL awaiting manager sign-off.",
+        ),
+        ErpDocumentInput(
+            org_id="11111111-1111-1111-1111-111111111111",
+            source_type="invoice",
+            source_id="inv-seed-002",
+            source_ref="INV-AR-2026-001",
+            access_scope="finance",
+            allowed_roles=["finance_officer", "department_manager", "erp_admin"],
+            content="Customer AR Invoice INV-AR-2026-001 for SO-2026-001 (Acme Robotics Ltd) is POSTED for $975.00 with $0.00 paid.",
+        ),
+    ]
+)
