@@ -17,6 +17,24 @@ interface AiMessage {
   citations?: Citation[];
   mode?: string;
   feedback?: 'up' | 'down';
+  suggestions?: string[];
+}
+
+const DEFAULT_SUGGESTIONS = [
+  'Summarize purchase orders',
+  'Show invoices and payments',
+  'What is the overall ERP status?',
+];
+
+function nextSuggestionsFor(queryText: string): string[] {
+  const q = queryText.toLowerCase();
+  if (q.includes('purchase') || q.includes('po')) {
+    return ['Show invoices and payments', 'What is the overall ERP status?'];
+  }
+  if (q.includes('invoice') || q.includes('pay')) {
+    return ['Summarize purchase orders', 'What is the overall ERP status?'];
+  }
+  return ['Summarize purchase orders', 'Show invoices and payments'];
 }
 
 export function AiAssistantPanel({ token, enabled = true }: { token?: string; enabled?: boolean }) {
@@ -34,11 +52,10 @@ export function AiAssistantPanel({ token, enabled = true }: { token?: string; en
     );
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!query.trim() || !token) return;
+  async function sendQuery(textToSend: string) {
+    if (!textToSend.trim() || !token || loading) return;
     setError(null);
-    const userMsg: AiMessage = { id: `u-${Date.now()}`, role: 'user', text: query };
+    const userMsg: AiMessage = { id: `u-${Date.now()}`, role: 'user', text: textToSend };
     setMessages((prev) => [...prev, userMsg]);
     setQuery('');
     setLoading(true);
@@ -51,7 +68,7 @@ export function AiAssistantPanel({ token, enabled = true }: { token?: string; en
         mode?: string;
       }>('/ai/assistant', token, {
         method: 'POST',
-        body: JSON.stringify({ query: userMsg.text }),
+        body: JSON.stringify({ query: textToSend }),
         signal: abortRef.current.signal,
       });
 
@@ -63,6 +80,7 @@ export function AiAssistantPanel({ token, enabled = true }: { token?: string; en
           text: data.answer,
           citations: data.citations ?? [],
           mode: data.mode,
+          suggestions: nextSuggestionsFor(textToSend),
         },
       ]);
     } catch (err) {
@@ -76,6 +94,11 @@ export function AiAssistantPanel({ token, enabled = true }: { token?: string; en
     }
   }
 
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    sendQuery(query);
+  }
+
   function handleCancel() {
     abortRef.current?.abort();
   }
@@ -83,6 +106,9 @@ export function AiAssistantPanel({ token, enabled = true }: { token?: string; en
   function recordFeedback(id: string, vote: 'up' | 'down') {
     setMessages((prev) => prev.map((m) => (m.id === id ? { ...m, feedback: vote } : m)));
   }
+
+  const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
+  const activeSuggestions = lastAssistant?.suggestions ?? DEFAULT_SUGGESTIONS;
 
   return (
     <aside aria-label="EnterpriseX AI Assistant" className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -119,6 +145,23 @@ export function AiAssistantPanel({ token, enabled = true }: { token?: string; en
             )}
           </div>
         ))}
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[11px] font-medium text-slate-500">Suggested questions:</span>
+        <div className="flex flex-wrap gap-1.5">
+          {activeSuggestions.map((s) => (
+            <button
+              key={s}
+              type="button"
+              disabled={!token || loading}
+              onClick={() => sendQuery(s)}
+              className="rounded-full border border-blue-200 bg-blue-50/70 px-2.5 py-1 text-[11px] font-medium text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+            >
+              {s}
+            </button>
+          ))}
+        </div>
       </div>
 
       {error && <p role="alert" className="rounded bg-amber-50 p-2 text-xs text-amber-800">{error}</p>}
