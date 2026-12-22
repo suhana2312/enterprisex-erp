@@ -16,7 +16,18 @@ export function createApp() {
   const app = express();
 
   app.use(helmet());
-  app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
+  const allowedOrigins = env.CORS_ORIGIN.split(',').map((s) => s.trim());
+  app.use(
+    cors({
+      origin: (origin, cb) => {
+        if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin) || origin.endsWith('.vercel.app')) {
+          return cb(null, true);
+        }
+        return cb(null, false);
+      },
+      credentials: true,
+    })
+  );
   app.use(express.json({ limit: '1mb' }));
 
   // Correlation ID & structured request metadata
