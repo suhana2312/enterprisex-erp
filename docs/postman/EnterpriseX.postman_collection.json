@@ -1,0 +1,50 @@
+{
+  "info": {
+    "name": "EnterpriseX ERP API Collection",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Auth - Login Manager",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "url": "http://localhost:4000/api/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"manager@enterprisex.local\",\"password\":\"demo-manager-pass\"}"
+        }
+      }
+    },
+    {
+      "name": "Procurement - Create PO",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "http://localhost:4000/api/v1/procurement/purchase-orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"vendorId\":\"vnd-001\",\"lines\":[{\"itemId\":\"item-1001\",\"sku\":\"SKU-1001\",\"quantity\":10,\"unitCost\":120}]}"
+        }
+      }
+    },
+    {
+      "name": "AI - Grounded Assistant Query",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{accessToken}}" }
+        ],
+        "url": "http://localhost:4000/api/v1/ai/assistant",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"query\":\"Summarize open purchase orders\"}"
+        }
+      }
+    }
+  ]
+}

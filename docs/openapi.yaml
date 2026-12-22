@@ -1,0 +1,68 @@
+openapi: 3.1.0
+info:
+  title: EnterpriseX ERP & AI API
+  version: 1.0.0
+  description: Integrated Finance, Procurement, Inventory, Sales & AI/Agentic APIs
+servers:
+  - url: http://localhost:4000/api/v1
+    description: Express Core Business API
+  - url: http://localhost:8000/api/v1
+    description: Python FastAPI Finance, Reporting & AI Service
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /auth/login:
+    post:
+      summary: Authenticate user and issue JWT + refresh token
+      responses:
+        '200': { description: Authenticated }
+        '401': { description: Invalid credentials }
+  /procurement/purchase-orders:
+    get:
+      summary: List paginated purchase orders
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Purchase orders list }
+    post:
+      summary: Create a purchase order
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Purchase order created }
+  /procurement/purchase-orders/{id}/approve:
+    post:
+      summary: Approve PO enforcing server-side approval limits
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Approved }
+        '403': { description: Approval limit exceeded }
+  /procurement/purchase-orders/{id}/execute-p2p:
+    post:
+      summary: Execute transactional Purchase-to-Pay workflow with compensation
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: P2P completed }
+        '409': { description: Duplicate idempotency key or invalid PO state }
+  /finance/journals:
+    post:
+      summary: Post balanced double-entry journal
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Journal posted }
+        '422': { description: Unbalanced journal }
+  /ai/assistant:
+    post:
+      summary: Query grounded RBAC-scoped AI assistant with graceful fallback
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Grounded response with citations }
+        '400': { description: Blocked by prompt-injection policy }
+  /ai/tools:
+    get:
+      summary: List MCP-compatible tool schemas and authorization scopes
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Tool registry }
