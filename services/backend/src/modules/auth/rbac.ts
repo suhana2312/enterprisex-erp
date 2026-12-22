@@ -45,7 +45,7 @@ const ROLE_MODULE_MATRIX: Record<ErpRole, ErpModule[]> = {
   warehouse_operator: ['inventory', 'procurement', 'sales', 'ai'],
   sales_user: ['sales', 'inventory', 'reporting', 'ai'],
   finance_officer: ['finance', 'approvals', 'reporting', 'audit', 'ai'],
-  department_manager: ['procurement', 'sales', 'approvals', 'reporting', 'audit', 'ai'],
+  department_manager: ['procurement', 'sales', 'finance', 'approvals', 'reporting', 'audit', 'ai'],
   erp_admin: ['procurement', 'inventory', 'sales', 'finance', 'approvals', 'reporting', 'audit', 'ai'],
 };
 
