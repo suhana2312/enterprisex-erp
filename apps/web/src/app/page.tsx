@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AiAssistantPanel } from '../components/AiAssistantPanel';
 import { ErpWorkspace } from '../components/ErpModules';
 import { apiFetch, AuthSession, ErpRole } from '../lib/api';
+
+const STORAGE_KEY = 'enterprisex_session_v1';
 
 const ROLE_TABS: Record<ErpRole, string[]> = {
   procurement_officer: ['Procurement', 'Vendors', 'Executive'],
@@ -20,6 +22,35 @@ export default function EnterpriseXHome() {
   const [email, setEmail] = useState('manager@enterprisex.local');
   const [password, setPassword] = useState('demo-manager-pass');
   const [error, setError] = useState<string | null>(null);
+  const [restoring, setRestoring] = useState(true);
+
+  useEffect(() => {
+    async function restore() {
+      try {
+        const raw = window.localStorage.getItem(STORAGE_KEY);
+        if (!raw) return;
+        const saved = JSON.parse(raw) as AuthSession;
+        try {
+          await apiFetch('/auth/me', saved.accessToken);
+          setSession(saved);
+          setActiveTab(ROLE_TABS[saved.user.role][0]);
+        } catch {
+          const refreshed = await apiFetch<AuthSession>('/auth/refresh', undefined, {
+            method: 'POST',
+            body: JSON.stringify({ refreshToken: saved.refreshToken }),
+          });
+          window.localStorage.setItem(STORAGE_KEY, JSON.stringify(refreshed));
+          setSession(refreshed);
+          setActiveTab(ROLE_TABS[refreshed.user.role][0]);
+        }
+      } catch {
+        window.localStorage.removeItem(STORAGE_KEY);
+      } finally {
+        setRestoring(false);
+      }
+    }
+    restore();
+  }, []);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -29,11 +60,23 @@ export default function EnterpriseXHome() {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       setSession(data);
       setActiveTab(ROLE_TABS[data.user.role][0]);
     } catch (err) {
       setError((err as Error).message);
     }
+  }
+
+  async function handleLogout() {
+    if (session?.refreshToken) {
+      await apiFetch('/auth/logout', undefined, {
+        method: 'POST',
+        body: JSON.stringify({ refreshToken: session.refreshToken }),
+      }).catch(() => {});
+    }
+    window.localStorage.removeItem(STORAGE_KEY);
+    setSession(null);
   }
 
   const allowedTabs = session ? ROLE_TABS[session.user.role] : [];
@@ -53,7 +96,7 @@ export default function EnterpriseXHome() {
             </span>
             <button
               type="button"
-              onClick={() => setSession(null)}
+              onClick={handleLogout}
               className="rounded-md border border-slate-300 px-3 py-1 hover:bg-slate-100"
             >
               Sign Out
@@ -62,7 +105,9 @@ export default function EnterpriseXHome() {
         )}
       </header>
 
-      {!session ? (
+      {restoring ? (
+        <div className="p-8 text-center text-sm text-slate-500">Restoring session...</div>
+      ) : !session ? (
         <main className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
           <h2 className="mb-4 text-lg font-semibold">Sign in to EnterpriseX</h2>
           <form onSubmit={handleLogin} className="flex flex-col gap-3">

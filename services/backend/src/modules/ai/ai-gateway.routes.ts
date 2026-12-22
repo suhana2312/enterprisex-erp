@@ -2,13 +2,14 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { env } from '../../config/env.js';
 import { AppError, ok } from '../../shared/http.js';
+import { createRateLimiter } from '../../shared/rateLimit.js';
 import { erpStore, recordAudit } from '../../shared/store.js';
 import { authenticate, requireModule } from '../auth/rbac.js';
 
 const router = Router();
 router.use(authenticate, requireModule('ai'));
+const aiLimiter = createRateLimiter({ windowMs: 60_000, max: 30, keyPrefix: 'ai' });
 
-// Prompt-injection & sensitive-data screening patterns (Assessment 04 AI Security Extension)
 const INJECTION_PATTERNS = [
   /ignore\s+(all\s+)?previous\s+instructions/i,
   /system\s+prompt/i,
@@ -17,7 +18,6 @@ const INJECTION_PATTERNS = [
   /;\s*--/,
 ];
 
-// MCP-compatible Tool Registry (Assessment 08 AI Extension)
 export const MCP_TOOL_REGISTRY = [
   {
     name: 'erp_get_inventory_summary',
@@ -51,7 +51,7 @@ router.get('/tools', (_req, res) => {
   return ok(res, { protocol: 'mcp-compatible-v1', tools: MCP_TOOL_REGISTRY });
 });
 
-router.post('/assistant', async (req, res, next) => {
+router.post('/assistant', aiLimiter, async (req, res, next) => {
   try {
     if (!env.AI_ENABLED) {
       return ok(res, {
@@ -100,13 +100,22 @@ router.post('/assistant', async (req, res, next) => {
       // Graceful degradation when Python AI service is waking up or unreachable
     }
 
-    // Grounded local response directly from authorized ERP store records
-    const pos = erpStore.purchaseOrders.filter((p) => p.orgId === user.orgId);
-    const sos = erpStore.salesOrders.filter((s) => s.orgId === user.orgId);
-    const invs = erpStore.invoices.filter((i) => i.orgId === user.orgId);
+    // Role-scoped grounded fallback: NEVER expose unauthorized module data
+    const canProc = ['procurement_officer', 'department_manager', 'erp_admin'].includes(user.role);
+    const canFin = ['finance_officer', 'department_manager', 'erp_admin'].includes(user.role);
+    const canSales = ['sales_user', 'department_manager', 'erp_admin'].includes(user.role);
     const q = query.toLowerCase();
 
-    if (q.includes('po') || q.includes('purchase') || q.includes('order')) {
+    if (q.includes('po') || q.includes('purchase')) {
+      if (!canProc) {
+        return ok(res, {
+          mode: 'rbac_denied',
+          answer: `Your role (${user.role}) does not have permission to view procurement purchase orders.`,
+          citations: [],
+          isGeneratedSuggestion: false,
+        });
+      }
+      const pos = erpStore.purchaseOrders.filter((p) => p.orgId === user.orgId);
       const summary = pos.map((p) => `${p.poNumber} (${p.status}, $${p.totalAmount})`).join('; ');
       return ok(res, {
         mode: 'grounded_erp_store',
@@ -115,7 +124,17 @@ router.post('/assistant', async (req, res, next) => {
         isGeneratedSuggestion: true,
       });
     }
+
     if (q.includes('invoice') || q.includes('pay') || q.includes('finance')) {
+      if (!canFin) {
+        return ok(res, {
+          mode: 'rbac_denied',
+          answer: `Your role (${user.role}) does not have permission to view finance invoices or payments.`,
+          citations: [],
+          isGeneratedSuggestion: false,
+        });
+      }
+      const invs = erpStore.invoices.filter((i) => i.orgId === user.orgId);
       const summary = invs.map((i) => `${i.invoiceNumber} (${i.type}, ${i.status}, $${i.totalAmount})`).join('; ');
       return ok(res, {
         mode: 'grounded_erp_store',
@@ -124,9 +143,15 @@ router.post('/assistant', async (req, res, next) => {
         isGeneratedSuggestion: true,
       });
     }
+
+    const parts: string[] = [];
+    if (canProc) parts.push(`${erpStore.purchaseOrders.filter((p) => p.orgId === user.orgId).length} Purchase Orders`);
+    if (canSales) parts.push(`${erpStore.salesOrders.filter((s) => s.orgId === user.orgId).length} Sales Orders`);
+    if (canFin) parts.push(`${erpStore.invoices.filter((i) => i.orgId === user.orgId).length} Invoices`);
+
     return ok(res, {
       mode: 'grounded_erp_store',
-      answer: `Grounded ERP Summary: ${pos.length} Purchase Orders, ${sos.length} Sales Orders, and ${invs.length} Invoices are active. Ask about "purchase orders", "invoices", or a specific PO/SO number.`,
+      answer: `Role-Scoped Summary (${user.role}): ${parts.join(', ') || 'Inventory & operations active'}.`,
       citations: [{ sourceRef: 'erp_store', accessScope: user.role }],
       isGeneratedSuggestion: true,
     });

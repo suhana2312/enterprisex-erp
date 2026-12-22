@@ -18,12 +18,41 @@ jobs:
         run: pip install -r services/python-ai/requirements.txt
       - name: Run Python Finance, Reporting & AI Tests
         working-directory: services/python-ai
+        env:
+          PYTHONPATH: .
         run: pytest -v
       - name: Run AI Evaluation Quality Gate (Golden Dataset)
         working-directory: services/python-ai
         env:
           PYTHONPATH: .
         run: python app/eval_harness.py
+
+  postgres-migration-check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: enterprisex
+          POSTGRES_USER: enterprisex_app
+          POSTGRES_PASSWORD: ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply PostgreSQL + pgvector Migrations & Seeds
+        env:
+          PGPASSWORD: ci_password
+        run: |
+          psql -h localhost -U enterprisex_app -d enterprisex -v ON_ERROR_STOP=1 -f database/migrations/001_core_erp_schema.sql
+          psql -h localhost -U enterprisex_app -d enterprisex -v ON_ERROR_STOP=1 -f database/migrations/002_ai_pgvector_schema.sql
+          psql -h localhost -U enterprisex_app -d enterprisex -v ON_ERROR_STOP=1 -f database/migrations/003_erp_extensions.sql
+          psql -h localhost -U enterprisex_app -d enterprisex -v ON_ERROR_STOP=1 -f database/seeds/001_seed_data.sql
 
   node-backend-and-web:
     runs-on: ubuntu-latest
@@ -34,13 +63,13 @@ jobs:
           node-version: '22'
       - name: Test Express Core Backend
         working-directory: services/backend
-        run: npm ci && npm run lint && npm test
-      - name: Test Next.js Frontend
+        run: npm install && npm run lint && npm run build && npm test
+      - name: Test & Build Next.js Frontend
         working-directory: apps/web
-        run: npm ci && npm run lint && npm test
+        run: npm install && npm run lint && npm test && npm run build
 
   docker-build-check:
-    needs: [python-and-ai-gates, node-backend-and-web]
+    needs: [python-and-ai-gates, postgres-migration-check, node-backend-and-web]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

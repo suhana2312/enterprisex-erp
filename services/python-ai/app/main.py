@@ -6,7 +6,9 @@ import time
 import uuid
 from typing import Any, Dict, List, Optional
 
+import httpx
 from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.agentic_workflow import agent_engine
@@ -145,15 +147,52 @@ async def api_ai_query(req: AiQueryRequest):
         }
 
     top_hit = hits[0]
+    answer_text = f"Grounded finding from {top_hit['source_ref']}: {top_hit['content']}"
+    provider_used = settings.ai_provider
+
+    # Optional OpenAI-compatible provider call when configured with a real API key
+    if settings.ai_provider != "mock" and settings.ai_api_key and not settings.ai_api_key.startswith("replace_"):
+        try:
+            async with httpx.AsyncClient(timeout=settings.timeout_seconds) as client:
+                resp = await client.post(
+                    f"{settings.ai_base_url.rstrip('/')}/chat/completions",
+                    headers={"Authorization": f"Bearer {settings.ai_api_key}"},
+                    json={
+                        "model": settings.ai_model,
+                        "max_tokens": 300,
+                        "messages": [
+                            {"role": "system", "content": "Answer strictly from the provided ERP record and cite source_ref."},
+                            {"role": "user", "content": f"Record ({top_hit['source_ref']}): {top_hit['content']}\n\nQuestion: {req.query}"},
+                        ],
+                    },
+                )
+                if resp.status_code == 200:
+                    answer_text = resp.json()["choices"][0]["message"]["content"]
+        except Exception:
+            _metrics["ai_fallbacks_total"] += 1
+            provider_used = "mock_fallback"
+
     return {
-        "mode": settings.ai_provider,
+        "mode": provider_used,
         "model": settings.ai_model,
         "prompt_version": settings.prompt_version,
-        "answer": f"Grounded finding from {top_hit['source_ref']}: {top_hit['content']}",
+        "answer": answer_text,
         "citations": [{"source_ref": h["source_ref"], "access_scope": h["access_scope"], "score": h["score"]} for h in hits],
         "confidence": min(0.99, max(0.35, float(top_hit["score"]))),
         "isGeneratedSuggestion": True,
     }
+
+
+@app.post("/api/v1/ai/stream")
+async def api_ai_stream(req: AiQueryRequest):
+    result = await api_ai_query(req)
+
+    async def event_gen():
+        for word in str(result["answer"]).split(" "):
+            yield f"data: {word} \n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(event_gen(), media_type="text/event-stream")
 
 
 # --- Assessment 07 AI Extension: Stateful Agentic Workflow & HITL ---
