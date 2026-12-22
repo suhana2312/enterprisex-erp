@@ -1,0 +1,48 @@
+name: EnterpriseX ERP CI/CD
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  python-and-ai-gates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: pip install -r services/python-ai/requirements.txt
+      - name: Run Python Finance, Reporting & AI Tests
+        working-directory: services/python-ai
+        run: pytest -v
+      - name: Run AI Evaluation Quality Gate (Golden Dataset)
+        working-directory: services/python-ai
+        env:
+          PYTHONPATH: .
+        run: python app/eval_harness.py
+
+  node-backend-and-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test Express Core Backend
+        working-directory: services/backend
+        run: npm ci && npm run lint && npm test
+      - name: Test Next.js Frontend
+        working-directory: apps/web
+        run: npm ci && npm run lint && npm test
+
+  docker-build-check:
+    needs: [python-and-ai-gates, node-backend-and-web]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose Configuration
+        run: docker compose config -q
