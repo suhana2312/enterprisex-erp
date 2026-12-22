@@ -8,9 +8,38 @@ import { authenticate, requireModule } from '../auth/rbac.js';
 const router = Router();
 router.use(authenticate, requireModule('inventory'));
 
+router.get('/items', (req, res) => {
+  return ok(res, erpStore.items.filter((i) => i.orgId === req.user!.orgId));
+});
+
+const itemSchema = z.object({
+  sku: z.string().min(2).max(64),
+  name: z.string().min(2).max(255),
+  unitOfMeasure: z.string().default('EA'),
+  standardCost: z.number().nonnegative(),
+  unitPrice: z.number().nonnegative(),
+});
+
+router.post('/items', (req, res, next) => {
+  try {
+    const body = itemSchema.parse(req.body);
+    const user = req.user!;
+    if (erpStore.items.some((i) => i.orgId === user.orgId && i.sku === body.sku)) {
+      throw new AppError(409, 'SKU_EXISTS', `Item SKU ${body.sku} already exists`);
+    }
+    const item = { id: uuidv4(), orgId: user.orgId, ...body };
+    erpStore.items.push(item);
+    return ok(res, item, 201);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get('/ledger', (req, res) => {
-  const entries = erpStore.stockLedger.filter((s) => s.orgId === req.user!.orgId);
-  return ok(res, entries);
+  const page = Math.max(1, Number(req.query.page ?? 1));
+  const limit = Math.min(100, Math.max(1, Number(req.query.limit ?? 50)));
+  const all = erpStore.stockLedger.filter((s) => s.orgId === req.user!.orgId);
+  return ok(res, all.slice((page - 1) * limit, page * limit), 200, { page, limit, total: all.length });
 });
 
 router.get('/valuation', (req, res) => {
@@ -18,7 +47,7 @@ router.get('/valuation', (req, res) => {
   for (const s of erpStore.stockLedger.filter((x) => x.orgId === req.user!.orgId)) {
     const curr = bySku.get(s.sku) ?? { sku: s.sku, onHand: 0, totalValue: 0 };
     curr.onHand += s.quantityDelta;
-    curr.totalValue += s.quantityDelta * s.unitCost;
+    curr.totalValue = Number((curr.totalValue + s.quantityDelta * s.unitCost).toFixed(2));
     bySku.set(s.sku, curr);
   }
   return ok(res, Array.from(bySku.values()));
