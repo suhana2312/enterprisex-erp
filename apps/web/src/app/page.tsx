@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { AiAssistantPanel } from '../components/AiAssistantPanel';
+import { ErpWorkspace } from '../components/ErpModules';
 import { apiFetch, AuthSession, ErpRole } from '../lib/api';
 
 const ROLE_TABS: Record<ErpRole, string[]> = {
@@ -109,12 +110,7 @@ export default function EnterpriseXHome() {
               ))}
             </nav>
 
-            <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-              <h2 className="text-lg font-semibold text-slate-900">{activeTab} Dashboard</h2>
-              <p className="mt-2 text-sm text-slate-600">
-                Permission-aware {activeTab.toLowerCase()} workspace connected to Express REST API (`/api/v1`) and FastAPI analytics.
-              </p>
-            </section>
+            <ErpWorkspace tab={activeTab} token={session.accessToken} role={session.user.role} />
           </div>
 
           <div>
