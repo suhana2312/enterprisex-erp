@@ -2,6 +2,13 @@
 
 **Project 08 | Technical Skills Evaluation Cohort**
 
+## Live Public URLs
+- **Web Application (Vercel):** https://enterprisex-erp-neon.vercel.app
+- **Core Business API (Render):** https://enterprisex-backend-tma6.onrender.com (Readiness: https://enterprisex-backend-tma6.onrender.com/ready)
+- **Python Finance & AI Service (Render):** https://enterprisex-python-ai.onrender.com (Docs: https://enterprisex-python-ai.onrender.com/docs)
+
+**Default Demo Login:** `manager@enterprisex.local` / `demo-manager-pass`
+
 EnterpriseX is a modular, full-stack ERP connecting purchasing, vendor management, goods receipt, stock ledger valuation, sales orders, invoicing, finance, reporting, and bounded AI/agentic workflows.
 
 ## Architecture Overview
