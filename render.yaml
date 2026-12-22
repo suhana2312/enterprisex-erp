@@ -24,7 +24,7 @@ services:
           name: enterprisex-python-ai
           property: host
       - key: CORS_ORIGIN
-        sync: false
+        value: https://enterprisex-erp-neon.vercel.app
 
   - type: web
     name: enterprisex-python-ai
