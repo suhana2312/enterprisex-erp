@@ -1,0 +1,12 @@
+# EnterpriseX Domain & Governance Ownership (Assessment 10)
+*                                   @enterprisex/platform-maintainers
+/database/migrations/               @enterprisex/dba-team @enterprisex/finance-leads
+/services/backend/src/modules/finance/      @enterprisex/finance-leads
+/services/backend/src/modules/procurement/  @enterprisex/procurement-leads
+/services/backend/src/modules/inventory/    @enterprisex/warehouse-leads
+/services/backend/src/modules/sales/        @enterprisex/sales-leads
+/services/backend/src/modules/auth/         @enterprisex/security-team
+/services/python-ai/                @enterprisex/ai-engineering @enterprisex/finance-leads
+/services/python-ai/app/prompts/    @enterprisex/ai-engineering @enterprisex/security-team
+/apps/web/                          @enterprisex/frontend-leads
+/.github/workflows/                 @enterprisex/devops-team
