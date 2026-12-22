@@ -38,7 +38,7 @@ router.post('/documents', requireModule('procurement'), (req, res, next) => {
 
 router.get('/vendor-check/:code', requireModule('procurement'), async (req, res, next) => {
   try {
-    const result = await queryVendorApiMock(req.params.code, req.query.simulateTimeout === 'true');
+    const result = await queryVendorApiMock(String(req.params.code), req.query.simulateTimeout === 'true');
     return ok(res, result);
   } catch (err) {
     return next(err);
